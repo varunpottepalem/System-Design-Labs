@@ -44,8 +44,14 @@ In System Design interviews (Backend, Data Engineering, ML, and GenAI), guessing
 
 ## 3. How to Run
 ```bash
-python3 labs/lab-00-capacity-toolkit/run_demo.py
+.venv/bin/python labs/lab-00-capacity-toolkit/run_demo.py
 ```
+
+### Verified Run Insights (What the Math Proves)
+* **URL Shortener (100M DAU, 100:1 Read:Write):** `5,787` avg / `17,361` peak read QPS, `4.15 TB` raw (`12.45 TB` 3x replicated), `47.68 GB` 80/20 cache RAM → *triggers Lab 1 read-scaling*.
+* **Mini YouTube (50M DAU):** `3.56 Tbps` peak egress, `305.94 PB` 3-year replicated storage → *proves mathematically why app servers can never proxy video (triggers Lab 1 CDN + Lab 4 Presigned URLs)*.
+* **100M RAG Vectors (1536-d FP32, HNSW M=16):** `572.20 GB` raw + `11.92 GB` HNSW graph = `584.13 GB` RAM → *proves why you must shard or quantize (INT8/PQ)*.
+* **Break-It LLM Case (70B without GQA, 32k ctx, batch=16):** `80.00 GB` KV-cache **per request** (`1.38 TB` total = 20 GPUs) vs. **Llama-3 70B with GQA + FP8 weights + 8k ctx:** drops to `2.50 GB` KV/request (`105.19 GB` total = 2 GPUs).
 
 ---
 

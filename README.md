@@ -10,7 +10,14 @@ Hands-on System Design mastery across **Backend/Microservices HLD**, **Data Engi
 python3 -m venv .venv
 source .venv/bin/activate
 cp .env.example .env
+make help
 ```
+
+### Run Any Lab or Capstone in One Command ([Makefile](./Makefile))
+* **Run & auto-clean a single lab:** `make lab-00` through `make lab-19`, or `make capstone-01` through `make capstone-05`
+* **Leave a stack running to inspect:** `make up-capstone-01` (stop with `make down-capstone-01` or `make down-all`)
+* **Run Capstone `SIGKILL` chaos tests:** `make chaos-capstone-01` through `make chaos-capstone-05`
+* **Run the entire curriculum sequentially:** `make verify-all`
 
 ## Labs Index (Read Each `README.md` for Full HLD + Tradeoffs + Debrief)
 * **Phase 0 — Foundation:** [Lab 0 — Capacity, Bandwidth & GPU/VRAM Sizing Toolkit](./labs/lab-00-capacity-toolkit/README.md)
