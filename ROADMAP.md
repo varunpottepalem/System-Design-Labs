@@ -206,7 +206,7 @@ System Design Practical/
 
 ### Phase 3: Large-Scale Data Engineering Patterns *(Abstracted Code + Chaos Verification)*
 
-- [ ] **Lab 12: Pattern — Reliable Ingestion & Lakehouse Hygiene (Log CDC, MinHash & Compaction)**
+- [x] **Lab 12: Pattern — Reliable Ingestion & Lakehouse Hygiene (Log CDC, MinHash & Compaction)**
   * **Problem Solved:** Query-polling DBs misses hard deletes, duplicate records pollute training/BI, and streaming micro-batches cause the "small files problem".
   * **Patterns Built:** Postgres WAL / Changelog **Log-Based CDC** → **MinHash + LSH** near-duplicate filtering → **Data Quality Gates** (schema/null/range + quarantine DLQ) → Medallion **Bronze → Silver (deduped SCD Type 2) → Gold** Parquet in `MinIO` queried by `DuckDB` → **Small-Files Bin-Packing Compactor**.
   * **Docker / Stack:** `postgres:16-alpine`, `redpandadata/redpanda`, `pgsty/minio:latest`, Python + `duckdb` + `pyarrow`.
@@ -214,7 +214,7 @@ System Design Practical/
   * **Break It:** Emit 500 tiny 5KB Parquet files + near-duplicate records + corrupt negative prices; measure DuckDB scan slowdown before vs. after bin-packing compaction to 64MB files and quality-gate quarantine.
   * **Interview Debrief:** Log-based vs. query-based CDC, Lambda vs. Kappa vs. Lakehouse (Iceberg/Delta), SCD Type 2, small-files compaction.
 
-- [ ] **Lab 13: Pattern — Stateful Stream-Stream Joins & Skew Mitigation**
+- [x] **Lab 13: Pattern — Stateful Stream-Stream Joins & Skew Mitigation**
   * **Problem Solved:** Joining unbounded streams (Impressions + Clicks + Conversions) causes memory OOMs, drops late events, and melts single partitions on celebrity hot keys.
   * **Patterns Built:** Interval **Stream-Stream Join** backed by disk-spilling LSM/RocksDB-style state with **State TTL** + **Watermarks** + **Dynamic Key Salting** (salted left stream + replicated right stream).
   * **Docker / Stack:** `redpandadata/redpanda`, Python stream workers + local LSM/SQLite state backend.

@@ -26,3 +26,6 @@ cp .env.example .env
   * [Lab 9 — Pattern: Multi-Step Durable Workflows (Outbox, Partitioned Log & Saga)](./labs/lab-09-durable-workflows-saga/README.md) *(Atomic Outbox + Redpanda Relay, Idempotent Inventory/Payments, Orchestrated Saga + Broker Outage Recovery)*
   * [Lab 10 — Pattern: Handling Failure & Resilience (Rate Limit, Circuit Breaker, Bulkhead & Tracing)](./labs/lab-10-resilience-tracing/README.md) *(Redis Lua Token Bucket, Circuit Breaker, Bulkheads, Deadlines & Prometheus)*
   * [Lab 11 — Pattern: Distributed Coordination & Unique IDs](./labs/lab-11-coordination-snowflake/README.md) *(64-bit Snowflake IDs, Clock Rollback Guard, Redis Lease Election & Postgres Fencing)*
+* **Phase 3 — Large-Scale Data Engineering Patterns:**
+  * [Lab 12 — Pattern: Reliable Ingestion & Lakehouse Hygiene](./labs/lab-12-lakehouse-cdc-compaction/README.md) *(Log CDC, MinHash LSH Dedup, Quality Gates, Medallion SCD2, Compaction)*
+  * [Lab 13 — Pattern: Stateful Stream-Stream Joins & Skew Mitigation](./labs/lab-13-stream-joins-skew/README.md) *(Watermarks, Disk State TTL, Redpanda 4-Partition Skew & Dynamic Salting)*

@@ -1,0 +1,5 @@
+psycopg[binary]==3.2.3
+kafka-python-ng==2.2.3
+boto3==1.35.90
+pyarrow==18.1.0
+duckdb==1.1.3
