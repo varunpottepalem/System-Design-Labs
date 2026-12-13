@@ -22,6 +22,10 @@
      3. Refactor cleanly while keeping tests green.
 4. **Break It on Purpose (Mandatory in Every Lab):** Every lab must include an explicit chaos/load command that triggers the failure mode *before* (or contrasting against) the pattern fix (e.g., cache stampede, double-spend race, hot-key shard melt, replication lag stale read, stream skew OOM, training-serving skew, logQ calibration drift, prefill-decode HoL blocking).
 5. **Interview Debrief (End of Every Lab):** Summarize when to use it, bottlenecks, failure modes, real-world equivalents, and common Staff/Senior interview trap questions.
+6. **Single-Branch Git & Self-Contained `README.md` Policy:**
+   * Work strictly on the single `main` branch (no feature/phase branches).
+   * Commit cleanly at the end of every phase (tagged `phase-0`, `phase-1`, etc.).
+   * Put **all** deep learning material (FRs, NFRs, capacity math, schemas, diagrams, tradeoffs, chaos failure observations, and interview debriefs) inside each lab's `README.md` and index them in the root `README.md` for end-to-end review.
 
 ---
 
@@ -53,10 +57,6 @@ System Design Practical/
 ### Standard Per-Lab Layout
 * **Pattern/Simulation Labs:** `README.md` (HLD brief + diagram + debrief), `docker-compose.yml` (when infra containers are used), `src/` (clean abstracted modules), `run_demo.py` (normal vs. break-it scenario).
 * **Microservices & Capstones:** `README.md`, `docker-compose.yml`, `services/<service_name>/` (each with `Dockerfile`, `app.py`, `db.py`, `requirements.txt`), `tests/` (`pytest` suite written **before** implementation), `scripts/chaos_test.py`.
-
-### Git Workflow (Per Phase)
-* Initialize `main` as the stable branch.
-* Work on a dedicated phase branch (e.g., `phase-1-core-patterns`), commit each completed lab cleanly, merge back to `main` when the phase finishes, and tag `phase-X-complete`.
 
 ---
 
