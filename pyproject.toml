@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "system-design-practical"
+version = "0.1.0"
+description = "Hands-on System Design Mastery: Backend, Microservices, Data Engineering, ML & AI Infra"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+    "httpx>=0.27",
+]
+services = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "pydantic>=2.9",
+    "psycopg[binary]>=3.2",
+    "redis>=5.2",
+]
+data = [
+    "duckdb>=1.1",
+    "pyarrow>=18.0",
+    "numpy>=2.0",
+]
+ml = [
+    "scikit-learn>=1.5",
+    "faiss-cpu>=1.9",
+]
+
+[tool.setuptools.packages.find]
+include = ["shared*"]
+
+[tool.pytest.ini_options]
+testpaths = ["labs", "capstones"]
+asyncio_mode = "auto"
