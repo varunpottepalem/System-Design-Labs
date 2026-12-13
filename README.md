@@ -29,3 +29,7 @@ cp .env.example .env
 * **Phase 3 — Large-Scale Data Engineering Patterns:**
   * [Lab 12 — Pattern: Reliable Ingestion & Lakehouse Hygiene](./labs/lab-12-lakehouse-cdc-compaction/README.md) *(Log CDC, MinHash LSH Dedup, Quality Gates, Medallion SCD2, Compaction)*
   * [Lab 13 — Pattern: Stateful Stream-Stream Joins & Skew Mitigation](./labs/lab-13-stream-joins-skew/README.md) *(Watermarks, Disk State TTL, Redpanda 4-Partition Skew & Dynamic Salting)*
+* **Phase 4 — Tier-1 ML System Design Patterns (Meta / Google / TikTok Scale):**
+  * [Lab 14 — Pattern: Eliminating Training-Serving Skew & Scaling Sparse IDs](./labs/lab-14-feature-store-sparse-ids/README.md) *(DuckDB ASOF Joins, Parity Registry + Redis, INT8 + LFU Sparse Embeddings)*
+  * [Lab 15 — Pattern: Multi-Stage Ranking, Sampling Bias Correction & Calibration](./labs/lab-15-ranking-calibration/README.md) *(FAISS Two-Tower, MMoE Utility, Diversity/Position Bias, logQ + Platt ECE)*
+  * [Lab 16 — Pattern: Online Adaptation, Delayed Feedback & Safe ML Rollouts](./labs/lab-16-online-ml-rollouts/README.md) *(Redpanda Delayed-Join Online SGD, Shadow/MAB Regret, PSI/KS Drift & Slice ECE)*

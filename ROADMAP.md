@@ -226,7 +226,7 @@ System Design Practical/
 
 ### Phase 4: Tier-1 ML System Design Patterns *(Abstracted Code + Skew/Bias Experiments)*
 
-- [ ] **Lab 14: Pattern — Eliminating Training-Serving Skew & Scaling Sparse IDs**
+- [x] **Lab 14: Pattern — Eliminating Training-Serving Skew & Scaling Sparse IDs**
   * **Problem Solved:** Offline metrics look great while online models silently tank due to feature parity bugs, temporal data leakage, or terabyte-scale categorical embedding tables.
   * **Patterns Built:** Unified **Feature Store** (Offline **Point-in-Time `ASOF` Joins** on DuckDB/Parquet + Online sub-10ms Redis KV Store) + deliberately broken vs. fixed feature parity + **Sparse Embedding Table** (Feature Hashing, INT8 quantization, LFU cold-ID eviction).
   * **Docker / Stack:** `redis:7-alpine`, Python + `duckdb` + `numpy` + `scikit-learn`.
@@ -234,7 +234,7 @@ System Design Practical/
   * **Break It:** (1) Train with a naive SQL join (future leakage) vs. Point-in-Time `ASOF` join; (2) Compute offline window slightly differently from online code to watch online AUC collapse (**Training-Serving Skew**), then unify via Feature Registry.
   * **Interview Debrief:** Point-in-time correctness, MegaKV/Parameter Server embedding sharding, cold-ID eviction vs. hash collisions.
 
-- [ ] **Lab 15: Pattern — Multi-Stage Ranking, Sampling Bias Correction & Calibration**
+- [x] **Lab 15: Pattern — Multi-Stage Ranking, Sampling Bias Correction & Calibration**
   * **Problem Solved:** Scoring millions of items with deep models breaks <50ms SLAs, popularity negatives break probabilities, and conflicting goals (clicks vs. watch-time vs. hides) clash.
   * **Patterns Built:** **Two-Tower + FAISS ANN Retrieval** → **Multi-Objective MMoE-style Scoring** ($w_1 P(\text{Click}) + w_2 P(\text{Watch}) - w_3 P(\text{Hide})$) → **Diversity & Position-Bias Reranker** + **In-Batch & Hard Negatives with logQ bias correction** + **Platt/Isotonic Calibration (ECE)**.
   * **Docker / Stack:** Python + `numpy` + `scikit-learn` + `faiss-cpu`.
@@ -242,7 +242,7 @@ System Design Practical/
   * **Break It:** Train with popularity-biased negatives without logQ correction and inspect Expected Calibration Error (ECE) destroying `eCPM = pCTR * Bid`; apply logQ correction + Platt calibration to restore accurate probabilities.
   * **Interview Debrief:** Meta Ads calibration, YouTube/TikTok multi-objective Pareto tuning, hard vs. random negative blending, position bias.
 
-- [ ] **Lab 16: Pattern — Online Adaptation, Delayed Feedback & Safe ML Rollouts**
+- [x] **Lab 16: Pattern — Online Adaptation, Delayed Feedback & Safe ML Rollouts**
   * **Problem Solved:** Daily batch retraining misses viral trends, fraud/conversion labels arrive hours/days late, and bad models risk live revenue.
   * **Patterns Built:** Hybrid Batch + **Online FTRL-style Streaming Updater** + **Delayed Attribution Join** (importance-weighted unobserved positives) + **Shadow / Canary / A/B / Thompson-Sampling MAB Router** + **PSI / KS-test Drift & Slice ECE Monitoring**.
   * **Docker / Stack:** `redpandadata/redpanda`, `redis:7-alpine`, Python + `numpy` + `scikit-learn`.

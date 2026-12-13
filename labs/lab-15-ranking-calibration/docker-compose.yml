@@ -1,0 +1,7 @@
+services:
+  runner:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    profiles:
+      - tools
