@@ -2,7 +2,8 @@
 
 Hands-on System Design mastery across **Backend/Microservices HLD**, **Data Engineering**, **Tier-1 ML/RecSys**, and **Frontier AI Infrastructure** using **100% Free & Open-Source tools + Docker** (plus optional Groq API via `GROQ_API_KEY`).
 
-* Master Blueprint & Progress: [ROADMAP.md](./ROADMAP.md)
+* **Hands-On Manual:** [GUIDE.md](./GUIDE.md) *(Step-by-step guide to running labs, inspecting Postgres/Redis/Redpanda, Jaeger traces, Prometheus metrics & chaos tests)*
+* **Master Blueprint & Progress:** [ROADMAP.md](./ROADMAP.md)
 * Git Policy: Single `main` branch with clean commits at each phase milestone; every lab's full HLD brief, tradeoffs, chaos observations, and interview debrief live in its own `README.md`.
 
 ## Quick Setup
