@@ -254,7 +254,7 @@ System Design Practical/
 
 ### Phase 5: Frontier AI & GPU Infrastructure Patterns *(Abstracted Simulators + Groq/OSS)*
 
-- [ ] **Lab 17: Pattern — Scaling LLM Inference (Disaggregated PD, PagedAttention & Multi-LoRA)**
+- [x] **Lab 17: Pattern — Scaling LLM Inference (Disaggregated PD, PagedAttention & Multi-LoRA)**
   * **Problem Solved:** Co-locating compute-bound Prefill and memory-bound Decode causes Head-of-Line blocking, contiguous KV allocation wastes VRAM, and per-tenant fine-tunes bloat memory.
   * **Patterns Built:** Discrete-event GPU cluster simulator contrasting **Co-located vs. Disaggregated Prefill & Decode (PD)** pools (TTFT vs. TPOT), **PagedAttention KV-cache block tables**, **Prefix Caching**, and **Dynamic Multi-Tenant LoRA** batching.
   * **Docker / Stack:** Python `asyncio` / `simpy`-style simulator (zero GPU required, accurate FLOP/bandwidth cost model).
@@ -262,7 +262,7 @@ System Design Practical/
   * **Break It:** Mix long-prompt (8k token) requests with short decode requests on a co-located worker to watch TPOT spike (**HoL blocking**); split into Prefill & Decode pools and enable PagedAttention + Prefix Caching to measure throughput gain.
   * **Interview Debrief:** Compute-bound Prefill vs. memory-bandwidth-bound Decode, KV-cache RDMA transfer, Speculative Decoding, FP8 quantization.
 
-- [ ] **Lab 18: Pattern — Fault-Tolerant Distributed Training (FSDP & Async Checkpointing)**
+- [x] **Lab 18: Pattern — Fault-Tolerant Distributed Training (FSDP & Async Checkpointing)**
   * **Problem Solved:** Frontier models exceed single-GPU VRAM, and node crashes on 4,000+ GPU clusters stall training if checkpointing blocks.
   * **Patterns Built:** **FSDP / ZeRO-3** parameter/gradient/optimizer sharding + communication-compute overlap simulator + **Non-Blocking Sharded Checkpointing & Elastic Rank Recovery** (`MinIO` / local sharded storage).
   * **Docker / Stack:** Python multi-process / async cluster simulator + `pgsty/minio:latest` (sharded checkpoint store).
@@ -270,7 +270,7 @@ System Design Practical/
   * **Break It:** Crash Rank 3 mid-epoch while simulating Rank-0 gather OOM vs. per-rank async sharded checkpointing + elastic topology remap (MTTR comparison).
   * **Interview Debrief:** DP vs. TP (NVLink) vs. PP vs. FSDP/ZeRO-3, NCCL all-gather/reduce-scatter overlap, silent data corruption & goodput.
 
-- [ ] **Lab 19: Pattern — Enterprise ACL-RAG, Cascaded Safety & Agentic Runtimes**
+- [x] **Lab 19: Pattern — Enterprise ACL-RAG, Cascaded Safety & Agentic Runtimes**
   * **Problem Solved:** Post-filtered RAG leaks/starves recall on permissions, raw LLM judges are too slow/expensive for every message, and long-running agents lose state or loop infinitely.
   * **Patterns Built:** **Pre-Filtered ACL Hybrid RAG** (`pgvector` + BM25 + RRF + Reranker), **Cascaded Safety Funnel** (Hash → Fast Classifier → Groq/Local LLM Judge → Active Learning Queue), **Semantic Cache + Token Rate Limiting (TPM)**, **SQLite/Postgres-Checkpointed Agent Runtime**, and **Preference Flywheel + Eval Harness**.
   * **Docker / Stack:** `pgvector/pgvector:pg16`, `redis:7-alpine`, Python + `shared/llm_client.py` (Groq API via `GROQ_API_KEY` + offline fallback).

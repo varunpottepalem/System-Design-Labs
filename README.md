@@ -33,3 +33,7 @@ cp .env.example .env
   * [Lab 14 — Pattern: Eliminating Training-Serving Skew & Scaling Sparse IDs](./labs/lab-14-feature-store-sparse-ids/README.md) *(DuckDB ASOF Joins, Parity Registry + Redis, INT8 + LFU Sparse Embeddings)*
   * [Lab 15 — Pattern: Multi-Stage Ranking, Sampling Bias Correction & Calibration](./labs/lab-15-ranking-calibration/README.md) *(FAISS Two-Tower, MMoE Utility, Diversity/Position Bias, logQ + Platt ECE)*
   * [Lab 16 — Pattern: Online Adaptation, Delayed Feedback & Safe ML Rollouts](./labs/lab-16-online-ml-rollouts/README.md) *(Redpanda Delayed-Join Online SGD, Shadow/MAB Regret, PSI/KS Drift & Slice ECE)*
+* **Phase 5 — Frontier AI & GPU Infrastructure Patterns:**
+  * [Lab 17 — Pattern: Scaling LLM Inference (Disaggregated PD, PagedAttention & Multi-LoRA)](./labs/lab-17-llm-inference-serving/README.md) *(PagedAttention + Prefix Cache, Disaggregated PD vs HoL Blocking, Multi-LoRA SGMV Batching)*
+  * [Lab 18 — Pattern: Fault-Tolerant Distributed Training (FSDP & Async Checkpointing)](./labs/lab-18-distributed-training-fsdp/README.md) *(DDP vs FSDP/ZeRO-3 Overlap, Async MinIO Sharded Checkpoints & 8->7 Elastic Recovery)*
+  * [Lab 19 — Pattern: Enterprise ACL-RAG, Cascaded Safety & Agentic Runtimes](./labs/lab-19-acl-rag-safety-agents/README.md) *(Pre-Filtered pgvector+BM25 RRF, 3-Tier Safety Cascade, ACL Semantic Cache + TPM, Checkpointed Agent)*

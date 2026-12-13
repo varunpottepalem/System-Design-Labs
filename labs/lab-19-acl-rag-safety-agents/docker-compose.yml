@@ -1,0 +1,38 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: sysdesign
+      POSTGRES_PASSWORD: sysdesign
+      POSTGRES_DB: enterprise_ai
+    volumes:
+      - ./infra/init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sysdesign -d enterprise_ai"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  runner:
+    build:
+      context: ../..
+      dockerfile: labs/lab-19-acl-rag-safety-agents/Dockerfile
+    environment:
+      POSTGRES_DSN: postgresql://sysdesign:sysdesign@postgres:5432/enterprise_ai
+      REDIS_URL: redis://redis:6379/0
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    profiles:
+      - tools
