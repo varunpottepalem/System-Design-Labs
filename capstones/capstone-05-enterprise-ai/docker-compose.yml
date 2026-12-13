@@ -1,0 +1,76 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: sysdesign
+      POSTGRES_PASSWORD: sysdesign
+      POSTGRES_DB: enterprise_c5
+    volumes:
+      - ./infra/init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sysdesign -d enterprise_c5"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  rag-agent-svc:
+    build:
+      context: ../..
+      dockerfile: capstones/capstone-05-enterprise-ai/services/rag_agent_svc/Dockerfile
+    environment:
+      POSTGRES_DSN: postgresql://sysdesign:sysdesign@postgres:5432/enterprise_c5
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  ai-gateway:
+    build:
+      context: ../..
+      dockerfile: capstones/capstone-05-enterprise-ai/services/ai_gateway/Dockerfile
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      RAG_AGENT_URL: http://rag-agent-svc:8002
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+    depends_on:
+      redis:
+        condition: service_healthy
+      rag-agent-svc:
+        condition: service_started
+
+  nginx:
+    image: nginx:alpine
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - ai-gateway
+      - rag-agent-svc
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./infra/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - ai-gateway
+      - rag-agent-svc
+
+  tester:
+    build:
+      context: ../..
+      dockerfile: capstones/capstone-05-enterprise-ai/tests/Dockerfile
+    environment:
+      EDGE_URL: http://nginx:8080
+      PROM_URL: http://prometheus:9090
+    depends_on:
+      - nginx
+      - prometheus
+    profiles:
+      - test

@@ -1,0 +1,119 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sysdesign
+      POSTGRES_PASSWORD: sysdesign
+      POSTGRES_DB: media_db
+    volumes:
+      - ./infra/init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sysdesign -d media_db"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  minio:
+    image: pgsty/minio:latest
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: server /data --console-address ":9001"
+
+  redpanda:
+    image: redpandadata/redpanda:latest
+    command:
+      - redpanda
+      - start
+      - --smp
+      - "1"
+      - --memory
+      - 512M
+      - --reserve-memory
+      - 0M
+      - --overprovisioned
+      - --node-id
+      - "0"
+      - --kafka-addr
+      - internal://0.0.0.0:9092
+      - --advertise-kafka-addr
+      - internal://redpanda:9092
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster info --brokers localhost:9092 >/dev/null 2>&1"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  upload-api:
+    build:
+      context: ../..
+      dockerfile: capstones/capstone-02-media-platform/services/upload_api/Dockerfile
+    environment:
+      POSTGRES_DSN: postgresql://sysdesign:sysdesign@postgres:5432/media_db
+      REDIS_URL: redis://redis:6379/0
+      KAFKA_BOOTSTRAP: redpanda:9092
+      UPLOAD_TOPIC: media.uploaded
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY: minioadmin
+      S3_SECRET_KEY: minioadmin
+      S3_BUCKET: media-bucket
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      minio:
+        condition: service_started
+
+  transcode-worker:
+    build:
+      context: ../..
+      dockerfile: capstones/capstone-02-media-platform/services/transcode_worker/Dockerfile
+    environment:
+      POSTGRES_DSN: postgresql://sysdesign:sysdesign@postgres:5432/media_db
+      REDIS_URL: redis://redis:6379/0
+      KAFKA_BOOTSTRAP: redpanda:9092
+      UPLOAD_TOPIC: media.uploaded
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY: minioadmin
+      S3_SECRET_KEY: minioadmin
+      S3_BUCKET: media-bucket
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      minio:
+        condition: service_started
+
+  nginx:
+    image: nginx:alpine
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - upload-api
+
+  tester:
+    build:
+      context: ../..
+      dockerfile: capstones/capstone-02-media-platform/tests/Dockerfile
+    environment:
+      EDGE_URL: http://nginx:8080
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      - nginx
+      - transcode-worker
+    profiles:
+      - test

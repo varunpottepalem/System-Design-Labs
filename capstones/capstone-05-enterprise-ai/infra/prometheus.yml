@@ -1,0 +1,10 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: 'ai-gateway'
+    static_configs:
+      - targets: ['ai-gateway:8001']
+  - job_name: 'rag-agent-svc'
+    static_configs:
+      - targets: ['rag-agent-svc:8002']

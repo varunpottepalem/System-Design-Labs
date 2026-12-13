@@ -283,13 +283,13 @@ System Design Practical/
 ### Phase 6: End-to-End Interview Capstones
 *(MANDATORY: Full 5/6-Step Interview HLD + Production-Grade Multi-Service Docker Code + Strict `Red → Green → Refactor` TDD + Chaos Tests)*
 
-- [ ] **Capstone 1 (Core Scaling): URL Shortener + Real-Time Analytics**
+- [x] **Capstone 1 (Core Scaling): URL Shortener + Real-Time Analytics**
   * *Combines Labs 0, 1, 2, 5, 10, 11.* Snowflake/Base62 IDs, Nginx L7 LB, Postgres + Redis L1/L2 + Singleflight, Token Bucket Rate Limiter, Redpanda async click stream + HyperLogLog/Count-Min Sketch + DuckDB analytics.
-- [ ] **Capstone 2 (Blobs + Async + CDN): Mini YouTube / Photo Sharing Platform**
+- [x] **Capstone 2 (Blobs + Async + CDN): Mini YouTube / Photo Sharing Platform**
   * *Combines Labs 0, 1, 4, 6, 7, 10.* Presigned MinIO multipart uploads, Postgres metadata, Redpanda transcoding worker DAG, adaptive chunk simulation, search index, WebSocket/SSE upload status notifications.
-- [ ] **Capstone 3 (Contention + Microservices + Fraud ML): Payment Ledger & Real-Time Fraud Platform**
+- [x] **Capstone 3 (Contention + Microservices + Fraud ML): Payment Ledger & Real-Time Fraud Platform**
   * *Combines Labs 0, 3, 8, 9, 10, 13, 14, 16.* API Gateway, Double-entry Postgres ledger with CAS + Idempotency Keys, Transactional Outbox + compensating Saga, Online Feature Store (Redis velocity features), Shadow/Canary Fraud scorer + Delayed Chargeback join.
-- [ ] **Capstone 4 (Tier-1 RecSys / Ads): TikTok/Meta Multi-Objective Feed & Ad Auction**
+- [x] **Capstone 4 (Tier-1 RecSys / Ads): TikTok/Meta Multi-Objective Feed & Ad Auction**
   * *Combines Labs 0, 6, 12, 13, 14, 15, 16.* Skew-salted event streams, Feature Store with Point-in-Time joins, Hybrid Celebrity Fan-Out, Two-Tower FAISS Retrieval → MMoE Scoring → logQ/Platt Calibrated `eCPM` Auction, Thompson-Sampling MAB + Drift alerts.
-- [ ] **Capstone 5 (Frontier AI Platform): Multi-Tenant Enterprise AI Assistant & Inference Cluster**
+- [x] **Capstone 5 (Frontier AI Platform): Multi-Tenant Enterprise AI Assistant & Inference Cluster**
   * *Combines Labs 0, 1, 8, 10, 17, 18, 19.* AI Gateway (TPM rate limit + Semantic Cache + Cascade fallback), Pre-filtered ACL Hybrid RAG (`pgvector` + BM25 + RRF), Cascaded Safety Funnel, Checkpointed Tool-Calling Agent (Groq API + offline fallback), Disaggregated PD/LoRA simulator, Prometheus + Jaeger + Eval suite.
