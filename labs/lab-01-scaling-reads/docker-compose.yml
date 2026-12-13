@@ -1,0 +1,101 @@
+services:
+  postgres-primary:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sysdesign
+      POSTGRES_PASSWORD: sysdesign
+      POSTGRES_DB: catalog
+      POSTGRES_HOST_AUTH_METHOD: trust
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - max_wal_senders=4
+      - -c
+      - hot_standby=on
+    volumes:
+      - ./infra/00_hba.sh:/docker-entrypoint-initdb.d/00_hba.sh:ro
+      - ./infra/init_primary.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sysdesign -d catalog"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  postgres-replica:
+    image: postgres:16-alpine
+    depends_on:
+      postgres-primary:
+        condition: service_healthy
+    environment:
+      PGDATA: /var/lib/postgresql/data/pgdata
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        if [ ! -s "$$PGDATA/PG_VERSION" ]; then
+          mkdir -p "$$PGDATA"
+          rm -rf "$$PGDATA"/*
+          pg_basebackup -h postgres-primary -U sysdesign -D "$$PGDATA" -Fp -Xs -P -R
+          echo "recovery_min_apply_delay = '400ms'" >> "$$PGDATA/postgresql.auto.conf"
+        fi
+        chown -R postgres:postgres "$$PGDATA"
+        chmod 700 "$$PGDATA"
+        exec su-exec postgres postgres -c hot_standby=on
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sysdesign -d catalog"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+
+  app-1:
+    build:
+      context: ./src
+    environment:
+      NODE_NAME: app-1
+      PRIMARY_DSN: postgresql://sysdesign:sysdesign@postgres-primary:5432/catalog
+      REPLICA_DSN: postgresql://sysdesign:sysdesign@postgres-replica:5432/catalog
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres-primary:
+        condition: service_healthy
+      postgres-replica:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  app-2:
+    build:
+      context: ./src
+    environment:
+      NODE_NAME: app-2
+      PRIMARY_DSN: postgresql://sysdesign:sysdesign@postgres-primary:5432/catalog
+      REPLICA_DSN: postgresql://sysdesign:sysdesign@postgres-replica:5432/catalog
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres-primary:
+        condition: service_healthy
+      postgres-replica:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "8081:80"
+    volumes:
+      - ./infra/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - app-1
+      - app-2

@@ -70,7 +70,7 @@ System Design Practical/
 | **Relational & Vector DB** | `postgres:16-alpine`, `pgvector/pgvector:pg16`, `sqlite3` (stdlib) | Labs 1, 3, 8, 9, 12, 19, Capstones |
 | **Cache, Locks & Pub/Sub** | `redis:7-alpine` (or `valkey/valkey:7-alpine`) | Labs 1, 2, 3, 5, 6, 10, 14, 19, Capstones |
 | **Edge / L7 Reverse Proxy** | `nginx:alpine` or `envoyproxy/envoy:v1.31-latest` | Labs 1, 8, 10, Capstones |
-| **Object Storage (S3)** | `minio/minio` | Labs 4, 12, Capstone 2 |
+| **Object Storage (S3)** | `pgsty/minio:latest` (or `chrislusf/seaweedfs`) | Labs 4, 12, 18, Capstone 2 |
 | **Streaming / Log Broker** | `redpandadata/redpanda:latest` (Kafka-API compatible, lightweight) | Labs 6, 9, 12, 13, 16, Capstones |
 | **Analytics & Lakehouse** | `duckdb`, `pyarrow` (Parquet), local Iceberg-style manifest tables | Labs 12, 13, Capstones 1, 4 |
 | **Observability** | `prom/prometheus`, `jaegertracing/all-in-one` (OpenTelemetry OTLP) | Labs 8, 10, Capstones |
@@ -105,7 +105,7 @@ System Design Practical/
 
 ### Phase 1: Core Scaling Patterns *(Abstracted Code + Chaos Verification; No Heavy TDD)*
 
-- [ ] **Lab 1: Pattern — Scaling Reads**
+- [x] **Lab 1: Pattern — Scaling Reads**
   * **Problem Solved:** A single DB slows down and melts under 100:1 read-heavy traffic, unindexed scans, or viral cache thundering herds.
   * **Patterns Built:** DB B-Tree/Composite Indexing + CDN/Edge caching layer + L7 Reverse Proxy (Round-Robin / Least-Conn / Health Checks) + Postgres Primary/Read-Replica (replication lag) + L1/L2 Cache-Aside + Singleflight & Jittered TTL (Stampede defense).
   * **Docker / Stack:** `nginx:alpine`, `postgres:16-alpine` (primary + replica), `redis:7-alpine`, Python FastAPI app.
@@ -113,7 +113,7 @@ System Design Practical/
   * **Break It:** (1) Query unindexed column vs. composite index; (2) Read immediately after write to observe replica lag; (3) Expire a hot key under 100 concurrent requests to trigger a **Cache Stampede**, then enable Singleflight + Jitter.
   * **Interview Debrief:** L4 vs. L7 LB, Cache-Aside vs. Read/Write-Through vs. Write-Back, replication lag fixes (read-your-own-writes routing), cache invalidation tradeoffs.
 
-- [ ] **Lab 2: Pattern — Scaling Writes & Hot Keys**
+- [x] **Lab 2: Pattern — Scaling Writes & Hot Keys**
   * **Problem Solved:** A single primary DB hits write/disk I/O limits, naive `hash % N` breaks during scaling, cross-shard queries fail, and a celebrity hot key melts one shard.
   * **Patterns Built:** Consistent Hashing with Virtual Nodes + **Scatter-Gather** cross-shard queries + **Queue-based Write Smoothing** + Append-only WAL/LSM storage engine (sequential I/O + compaction) + Hot-Key Mitigation (Local Cache, Copy-Reads, Split-Writes/Salted Shards) + Leaderless Quorum ($N=3, W=2, R=2$).
   * **Docker / Stack:** Python 3 + `redpandadata/redpanda` (write smoothing) + `redis:7-alpine` / local storage files.
@@ -121,7 +121,7 @@ System Design Practical/
   * **Break It:** Add/remove a shard with `mod N` vs. Consistent Hashing (% keys moved); hammer one celebrity key to overload Shard 0, then enable Copy-Reads + Split-Writes; test stale reads when $W + R \le N$.
   * **Interview Debrief:** B-Tree vs. LSM write amplification, Scatter-Gather p99 tail latency, cross-shard ACID loss, CAP/PACELC.
 
-- [ ] **Lab 3: Pattern — Dealing with Contention**
+- [x] **Lab 3: Pattern — Dealing with Contention**
   * **Problem Solved:** Concurrent users double-book the same seat/balance, hold inventory indefinitely, or client retries create duplicate charges.
   * **Patterns Built:** DB Isolation Levels (Read Committed vs. Serializable) + Optimistic Locking (CAS `version`) + Pessimistic Locking (`SELECT ... FOR UPDATE`) + **TTL Reservation Holds** (auto-expiry) + Distributed Lock Leases with Fencing Tokens (Redis) + Idempotency Keys.
   * **Docker / Stack:** `postgres:16-alpine`, `redis:7-alpine`, Python async workers.
@@ -129,15 +129,15 @@ System Design Practical/
   * **Break It:** Fire 50 concurrent workers to buy the last 1 seat without locks (observe oversell); simulate a GC pause expiring a Redis lock and show **Fencing Tokens** rejecting the zombie writer.
   * **Interview Debrief:** Optimistic vs. pessimistic tradeoffs under high vs. low contention, Ticketmaster 10-min seat holds, why Redis Redlock alone isn't safe without fencing tokens.
 
-- [ ] **Lab 4: Pattern — Handling Large Blobs & Media Pipelines**
+- [x] **Lab 4: Pattern — Handling Large Blobs & Media Pipelines**
   * **Problem Solved:** Streaming large images/videos through API servers exhausts app memory and bandwidth.
   * **Patterns Built:** Object Storage (`MinIO` S3) + decoupled Metadata DB (`Postgres`) + **Presigned URLs** (direct client upload/download bypassing API servers) + **Chunked/Multipart Resumable Uploads** + Async **Transcoding DAG** (HLS/ABR chunking simulation).
-  * **Docker / Stack:** `minio/minio`, `postgres:16-alpine`, `redpandadata/redpanda`, Python API + worker.
+  * **Docker / Stack:** `pgsty/minio:latest`, `postgres:16-alpine`, `redpandadata/redpanda`, Python API + worker.
   * **Deliverables:** `docker-compose.yml`, `src/api.py`, `src/uploader_client.py`, `src/transcoder_worker.py`, `run_demo.py`.
   * **Break It:** Kill the client mid-multipart upload and resume from the last uploaded part without re-uploading completed chunks; compare API server memory when proxying vs. Presigned URLs.
   * **Interview Debrief:** Presigned URL security/TTL, multipart ETags, Adaptive Bitrate Streaming (ABR), CDN edge caching of video segments.
 
-- [ ] **Lab 5: Pattern — Counting at Scale & Probabilistic Structures**
+- [x] **Lab 5: Pattern — Counting at Scale & Probabilistic Structures**
   * **Problem Solved:** Real-time "likes/views/unique visitors" cause massive DB row-lock contention and memory blowups.
   * **Patterns Built:** Sharded Write Counters + Memory-Buffered Windowed Batching + **HyperLogLog** (cardinality), **Count-Min Sketch** (Top-K heavy hitters), and **Bloom Filter** (set membership).
   * **Docker / Stack:** `redis:7-alpine`, `postgres:16-alpine`, Python benchmark runner.
@@ -145,7 +145,7 @@ System Design Practical/
   * **Break It:** Benchmark 10k concurrent increments on a single Postgres row vs. 16 sharded counters + windowed flush; track 1M unique IDs in a Python `set()` vs. HyperLogLog (memory & error % comparison).
   * **Interview Debrief:** Exact vs. approximate tradeoffs, HyperLogLog standard error ($1.04/\sqrt{m}$), Bloom filter false positives vs. zero false negatives.
 
-- [ ] **Lab 6: Pattern — Async Jobs, Fan-Out & Real-Time Transport**
+- [x] **Lab 6: Pattern — Async Jobs, Fan-Out & Real-Time Transport**
   * **Problem Solved:** Slow jobs block HTTP threads, celebrity posts break naive feeds, and naive polling wastes bandwidth.
   * **Patterns Built:** Worker Pool + Exponential Backoff + Jitter + Dead Letter Queue (DLQ) + **Job Status Polling & Webhooks** + **Hybrid Fan-Out** (Write vs. Read with celebrity threshold) + **Long Polling / SSE / WebSockets + Redis Pub/Sub** live push.
   * **Docker / Stack:** `redis:7-alpine`, `redpandadata/redpanda`, Python FastAPI + WebSocket/SSE clients.
@@ -153,7 +153,7 @@ System Design Practical/
   * **Break It:** Simulate a 10M-follower celebrity post under pure Fan-out-on-Write (observe write amplification) vs. Hybrid Fan-Out; inject poison-pill jobs to verify DLQ isolation.
   * **Interview Debrief:** Polling vs. Long Polling vs. SSE vs. WebSockets (stateful connection RAM & sticky L7 routing), at-least-once delivery & idempotent consumers.
 
-- [ ] **Lab 7: Pattern — Special Indexes & Proximity Search**
+- [x] **Lab 7: Pattern — Special Indexes & Proximity Search**
   * **Problem Solved:** Standard B-Tree SQL queries fail on full-text search, autocomplete, and "find nearby" spatial queries.
   * **Patterns Built:** **Inverted Index** (BM25 scoring) + **Trie** (top-K prefix typeahead) + **Geohash / Quadtree / H3 grid intuition** (moving-object proximity search with frequent location updates).
   * **Docker / Stack:** Python 3 + `redis:7-alpine` (GEO / sorted sets comparison).
@@ -209,7 +209,7 @@ System Design Practical/
 - [ ] **Lab 12: Pattern — Reliable Ingestion & Lakehouse Hygiene (Log CDC, MinHash & Compaction)**
   * **Problem Solved:** Query-polling DBs misses hard deletes, duplicate records pollute training/BI, and streaming micro-batches cause the "small files problem".
   * **Patterns Built:** Postgres WAL / Changelog **Log-Based CDC** → **MinHash + LSH** near-duplicate filtering → **Data Quality Gates** (schema/null/range + quarantine DLQ) → Medallion **Bronze → Silver (deduped SCD Type 2) → Gold** Parquet in `MinIO` queried by `DuckDB` → **Small-Files Bin-Packing Compactor**.
-  * **Docker / Stack:** `postgres:16-alpine`, `redpandadata/redpanda`, `minio/minio`, Python + `duckdb` + `pyarrow`.
+  * **Docker / Stack:** `postgres:16-alpine`, `redpandadata/redpanda`, `pgsty/minio:latest`, Python + `duckdb` + `pyarrow`.
   * **Deliverables:** `docker-compose.yml`, `src/cdc_producer.py`, `src/minhash_dedup.py`, `src/medallion_pipeline.py`, `src/compactor.py`, `run_demo.py`.
   * **Break It:** Emit 500 tiny 5KB Parquet files + near-duplicate records + corrupt negative prices; measure DuckDB scan slowdown before vs. after bin-packing compaction to 64MB files and quality-gate quarantine.
   * **Interview Debrief:** Log-based vs. query-based CDC, Lambda vs. Kappa vs. Lakehouse (Iceberg/Delta), SCD Type 2, small-files compaction.
@@ -265,7 +265,7 @@ System Design Practical/
 - [ ] **Lab 18: Pattern — Fault-Tolerant Distributed Training (FSDP & Async Checkpointing)**
   * **Problem Solved:** Frontier models exceed single-GPU VRAM, and node crashes on 4,000+ GPU clusters stall training if checkpointing blocks.
   * **Patterns Built:** **FSDP / ZeRO-3** parameter/gradient/optimizer sharding + communication-compute overlap simulator + **Non-Blocking Sharded Checkpointing & Elastic Rank Recovery** (`MinIO` / local sharded storage).
-  * **Docker / Stack:** Python multi-process / async cluster simulator + `minio/minio` (sharded checkpoint store).
+  * **Docker / Stack:** Python multi-process / async cluster simulator + `pgsty/minio:latest` (sharded checkpoint store).
   * **Deliverables:** `docker-compose.yml`, `src/fsdp_sim.py`, `src/async_checkpoint.py`, `run_demo.py`.
   * **Break It:** Crash Rank 3 mid-epoch while simulating Rank-0 gather OOM vs. per-rank async sharded checkpointing + elastic topology remap (MTTR comparison).
   * **Interview Debrief:** DP vs. TP (NVLink) vs. PP vs. FSDP/ZeRO-3, NCCL all-gather/reduce-scatter overlap, silent data corruption & goodput.
