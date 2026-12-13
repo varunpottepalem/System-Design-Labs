@@ -166,7 +166,7 @@ System Design Practical/
 ### Phase 2: Microservices, Durable Workflows & Production Resilience
 *(MANDATORY: Production-Grade Multi-Service Code + Strict `Red → Green → Refactor` TDD)*
 
-- [ ] **Lab 8: Pattern — Microservices Boundaries, API Gateway & Service Discovery**
+- [x] **Lab 8: Pattern — Microservices Boundaries, API Gateway & Service Discovery**
   * **Problem Solved:** Splitting a monolith cleanly without creating a coupled "distributed monolith" or cross-DB joins.
   * **Patterns Built:** Production `gateway` + `users` + `orders` FastAPI microservices with separate Postgres DBs (DB-per-Service), Heartbeat Service Registry (or Consul/Redis registry), JWT Auth at Gateway, API Composition, `/health/live` & `/health/ready`, structured JSON logs + `X-Trace-Id`.
   * **Docker / Stack:** `docker-compose.yml` (`nginx:alpine` or custom FastAPI gateway, `postgres:16-alpine` isolated DBs, `redis:7-alpine`, `jaegertracing/all-in-one`).
@@ -175,7 +175,7 @@ System Design Practical/
   * **Break It:** Kill one replica of `orders` mid-traffic and verify readiness probe + discovery removes it with zero failed requests.
   * **Interview Debrief:** Modular monolith vs. microservices, eliminating cross-DB foreign keys, BFF pattern.
 
-- [ ] **Lab 9: Pattern — Multi-Step Durable Workflows (Outbox, Partitioned Log & Saga)**
+- [x] **Lab 9: Pattern — Multi-Step Durable Workflows (Outbox, Partitioned Log & Saga)**
   * **Problem Solved:** Dual-writes (DB + Kafka) lose events on crash, and multi-service transactions fail halfway through.
   * **Patterns Built:** **Transactional Outbox + CDC Relay** + Redpanda/Kafka **Partitioned Log with Consumer Groups** + **Orchestrated Saga** (`order` → `reserve_inventory` → `charge_payment` → compensating rollbacks on failure).
   * **Docker / Stack:** `docker-compose.yml` (`postgres:16-alpine`, `redpandadata/redpanda`, `orders`, `inventory`, `payments`, `saga-orchestrator`).
@@ -184,7 +184,7 @@ System Design Practical/
   * **Break It:** Crash the orchestrator or Redpanda mid-checkout; bring it back up and verify eventual consistency without double-charging or leaked inventory.
   * **Interview Debrief:** Dual-write problem, Orchestration vs. Choreography Sagas, Temporal durable execution intuition, why 2PC fails across microservices.
 
-- [ ] **Lab 10: Pattern — Handling Failure & Resilience (Rate Limit, Circuit Breaker, Bulkhead & Tracing)**
+- [x] **Lab 10: Pattern — Handling Failure & Resilience (Rate Limit, Circuit Breaker, Bulkhead & Tracing)**
   * **Problem Solved:** Traffic bursts and slow downstream services trigger cascading outages across all microservices.
   * **Patterns Built:** **Token Bucket / Sliding Window Rate Limiter** (Redis Lua/atomic) + **Timeouts & Deadline Propagation** + **Circuit Breaker (Closed/Open/Half-Open)** + **Bulkheads** (isolated semaphores/pools) + **Prometheus Golden Signals + Jaeger Distributed Tracing**.
   * **Docker / Stack:** `docker-compose.yml` (`redis:7-alpine`, `prom/prometheus`, `jaegertracing/all-in-one`, microservices + chaos proxy).
@@ -193,7 +193,7 @@ System Design Practical/
   * **Break It:** Inject 3s downstream hang on `payments` while hitting `catalog` and `checkout`; observe cascading thread exhaustion without resilience, then fast-fail isolation with Circuit Breaker + Bulkhead.
   * **Interview Debrief:** Retry storms & exponential backoff + jitter, deadline propagation, load shedding.
 
-- [ ] **Lab 11: Pattern — Distributed Coordination & Unique IDs**
+- [x] **Lab 11: Pattern — Distributed Coordination & Unique IDs**
   * **Problem Solved:** Auto-increment IDs bottleneck sharded DBs, and distributed worker clusters risk split-brain.
   * **Patterns Built:** **Snowflake 64-bit ID Generator** (handling clock rollback & sequence exhaustion) + **Lease-Based Leader Election** with fencing tokens across multi-container workers.
   * **Docker / Stack:** `docker-compose.yml` (`redis:7-alpine` / etcd-style lease store + 3 worker containers).

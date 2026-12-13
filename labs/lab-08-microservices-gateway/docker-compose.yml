@@ -1,0 +1,104 @@
+services:
+  postgres-users:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sysdesign
+      POSTGRES_PASSWORD: sysdesign
+      POSTGRES_DB: users_db
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sysdesign -d users_db"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  postgres-orders:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sysdesign
+      POSTGRES_PASSWORD: sysdesign
+      POSTGRES_DB: orders_db
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sysdesign -d orders_db"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+
+  users:
+    build:
+      context: ../..
+      dockerfile: labs/lab-08-microservices-gateway/services/users/Dockerfile
+    environment:
+      SERVICE_NAME: users
+      INSTANCE_ID: users-1
+      INSTANCE_URL: http://users:8001
+      POSTGRES_DSN: postgresql://sysdesign:sysdesign@postgres-users:5432/users_db
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: dev-lab08-secret-key-at-least-32b
+    depends_on:
+      postgres-users:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  orders-1:
+    build:
+      context: ../..
+      dockerfile: labs/lab-08-microservices-gateway/services/orders/Dockerfile
+    environment:
+      SERVICE_NAME: orders
+      INSTANCE_ID: orders-1
+      INSTANCE_URL: http://orders-1:8002
+      POSTGRES_DSN: postgresql://sysdesign:sysdesign@postgres-orders:5432/orders_db
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres-orders:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  orders-2:
+    build:
+      context: ../..
+      dockerfile: labs/lab-08-microservices-gateway/services/orders/Dockerfile
+    environment:
+      SERVICE_NAME: orders
+      INSTANCE_ID: orders-2
+      INSTANCE_URL: http://orders-2:8002
+      POSTGRES_DSN: postgresql://sysdesign:sysdesign@postgres-orders:5432/orders_db
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres-orders:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  gateway:
+    build:
+      context: ../..
+      dockerfile: labs/lab-08-microservices-gateway/services/gateway/Dockerfile
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: dev-lab08-secret-key-at-least-32b
+    depends_on:
+      - users
+      - orders-1
+      - orders-2
+
+  tester:
+    build:
+      context: ../..
+      dockerfile: labs/lab-08-microservices-gateway/tests/Dockerfile
+    environment:
+      GATEWAY_URL: http://gateway:8080
+    depends_on:
+      - gateway
+    profiles:
+      - test

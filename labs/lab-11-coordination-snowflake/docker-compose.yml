@@ -1,0 +1,86 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sysdesign
+      POSTGRES_PASSWORD: sysdesign
+      POSTGRES_DB: coordination
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sysdesign -d coordination"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+
+  id-gen:
+    build:
+      context: ../..
+      dockerfile: labs/lab-11-coordination-snowflake/services/id_gen/Dockerfile
+    environment:
+      WORKER_ID: "7"
+
+  worker-1:
+    build:
+      context: ../..
+      dockerfile: labs/lab-11-coordination-snowflake/services/leader_worker/Dockerfile
+    environment:
+      WORKER_NAME: worker-1
+      POSTGRES_DSN: postgresql://sysdesign:sysdesign@postgres:5432/coordination
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker-2:
+    build:
+      context: ../..
+      dockerfile: labs/lab-11-coordination-snowflake/services/leader_worker/Dockerfile
+    environment:
+      WORKER_NAME: worker-2
+      POSTGRES_DSN: postgresql://sysdesign:sysdesign@postgres:5432/coordination
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker-3:
+    build:
+      context: ../..
+      dockerfile: labs/lab-11-coordination-snowflake/services/leader_worker/Dockerfile
+    environment:
+      WORKER_NAME: worker-3
+      POSTGRES_DSN: postgresql://sysdesign:sysdesign@postgres:5432/coordination
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  tester:
+    build:
+      context: ../..
+      dockerfile: labs/lab-11-coordination-snowflake/tests/Dockerfile
+    environment:
+      ID_GEN_URL: http://id-gen:8001
+      WORKER_1_URL: http://worker-1:8002
+      WORKER_2_URL: http://worker-2:8002
+      WORKER_3_URL: http://worker-3:8002
+    depends_on:
+      - id-gen
+      - worker-1
+      - worker-2
+      - worker-3
+    profiles:
+      - test

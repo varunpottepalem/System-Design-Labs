@@ -1,0 +1,53 @@
+services:
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./infra/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  catalog:
+    build:
+      context: ../..
+      dockerfile: labs/lab-10-resilience-tracing/services/catalog/Dockerfile
+
+  payments:
+    build:
+      context: ../..
+      dockerfile: labs/lab-10-resilience-tracing/services/payments/Dockerfile
+
+  edge-api:
+    build:
+      context: ../..
+      dockerfile: labs/lab-10-resilience-tracing/services/edge_api/Dockerfile
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      CATALOG_URL: http://catalog:8001
+      PAYMENTS_URL: http://payments:8002
+    depends_on:
+      redis:
+        condition: service_healthy
+      catalog:
+        condition: service_started
+      payments:
+        condition: service_started
+
+  tester:
+    build:
+      context: ../..
+      dockerfile: labs/lab-10-resilience-tracing/tests/Dockerfile
+    environment:
+      EDGE_URL: http://edge-api:8080
+      PAYMENTS_URL: http://payments:8002
+      PROMETHEUS_URL: http://prometheus:9090
+    depends_on:
+      - edge-api
+      - prometheus
+    profiles:
+      - test

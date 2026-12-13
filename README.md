@@ -21,4 +21,8 @@ cp .env.example .env
   * [Lab 4 — Pattern: Handling Large Blobs & Media Pipelines](./labs/lab-04-handling-large-blobs/README.md) *(Presigned Multipart Resumable Uploads to MinIO + Redpanda Async ABR Transcoding)*
   * [Lab 5 — Pattern: Counting at Scale & Probabilistic Structures](./labs/lab-05-counting-at-scale/README.md) *(Sharded + Windowed Counters, HyperLogLog, Count-Min Sketch, Bloom Filter)*
   * [Lab 6 — Pattern: Async Jobs, Fan-Out & Real-Time Transport](./labs/lab-06-async-fanout-realtime/README.md) *(Redpanda Backoff/DLQ, Webhooks, Hybrid Celebrity Fan-Out, Long Poll/SSE/WebSockets)*
-  * [Lab 7 — Pattern: Special Indexes & Proximity Search](./labs/lab-07-special-indexes-geo/README.md) *(Inverted Index/BM25, Cached Top-K Trie, Geohash 8-Neighbor Fix, Quadtree & Redis GEO)*
+* **Phase 2 — Microservices, Durable Workflows & Resilience (Production Code + Strict TDD):**
+  * [Lab 8 — Pattern: Microservices Boundaries, API Gateway & Service Discovery](./labs/lab-08-microservices-gateway/README.md) *(DB-per-Service, Redis Heartbeat Registry, JWT Gateway, Parallel API Composition, SIGKILL Failover)*
+  * [Lab 9 — Pattern: Multi-Step Durable Workflows (Outbox, Partitioned Log & Saga)](./labs/lab-09-durable-workflows-saga/README.md) *(Atomic Outbox + Redpanda Relay, Idempotent Inventory/Payments, Orchestrated Saga + Broker Outage Recovery)*
+  * [Lab 10 — Pattern: Handling Failure & Resilience (Rate Limit, Circuit Breaker, Bulkhead & Tracing)](./labs/lab-10-resilience-tracing/README.md) *(Redis Lua Token Bucket, Circuit Breaker, Bulkheads, Deadlines & Prometheus)*
+  * [Lab 11 — Pattern: Distributed Coordination & Unique IDs](./labs/lab-11-coordination-snowflake/README.md) *(64-bit Snowflake IDs, Clock Rollback Guard, Redis Lease Election & Postgres Fencing)*
