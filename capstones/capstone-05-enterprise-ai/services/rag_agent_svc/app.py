@@ -13,6 +13,7 @@ from prometheus_client import Counter, generate_latest, CONTENT_TYPE_LATEST
 from pydantic import BaseModel
 
 from shared.llm_client import LLMClient
+from shared.observability import instrument_fastapi
 from services.ai_gateway.embedder import embed_text
 
 POSTGRES_DSN = os.environ["POSTGRES_DSN"]
@@ -58,6 +59,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="ACL Hybrid RAG & Checkpointed Agent Service", lifespan=lifespan)
+instrument_fastapi(app, "rag-agent-svc")
 
 
 class RagReq(BaseModel):

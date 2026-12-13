@@ -11,8 +11,10 @@ import psycopg
 import redis
 from botocore.config import Config
 from kafka import KafkaConsumer
+from opentelemetry.trace import SpanKind
 
 from services.upload_api.abr import build_abr_ladder_plan
+from shared.observability import EVENTS_PROCESSED, extract_trace_context, start_worker_observability
 
 POSTGRES_DSN = os.environ["POSTGRES_DSN"]
 REDIS_URL = os.environ["REDIS_URL"]
@@ -36,6 +38,7 @@ def _make_s3():
 
 
 def main() -> None:
+    tracer, logger = start_worker_observability("transcode-worker", metrics_port=9100)
     s3 = _make_s3()
     r = redis.Redis.from_url(REDIS_URL, decode_responses=True)
 
@@ -68,33 +71,38 @@ def main() -> None:
         try:
             for msg in consumer:
                 ev = msg.value
-                media_id = ev["media_id"]
-                raw_key = ev["raw_s3_key"]
+                parent_ctx = extract_trace_context(ev)
+                with tracer.start_as_current_span("transcode_media_abr", context=parent_ctx, kind=SpanKind.CONSUMER) as span:
+                    media_id = ev["media_id"]
+                    raw_key = ev["raw_s3_key"]
+                    span.set_attribute("media_id", media_id)
 
-                raw_bytes = s3.get_object(Bucket=S3_BUCKET, Key=raw_key)["Body"].read()
-                plan = build_abr_ladder_plan(media_id, raw_bytes)
+                    raw_bytes = s3.get_object(Bucket=S3_BUCKET, Key=raw_key)["Body"].read()
+                    plan = build_abr_ladder_plan(media_id, raw_bytes)
 
-                variants_map: dict[str, str] = {"thumbnail": plan["thumbnail_key"]}
-                s3.put_object(Bucket=S3_BUCKET, Key=plan["thumbnail_key"], Body=plan["thumbnail_payload"])
-                for item in plan["variants"]:
-                    s3.put_object(Bucket=S3_BUCKET, Key=item["s3_key"], Body=item["payload"])
-                    variants_map[item["rendition"]] = item["s3_key"]
+                    variants_map: dict[str, str] = {"thumbnail": plan["thumbnail_key"]}
+                    s3.put_object(Bucket=S3_BUCKET, Key=plan["thumbnail_key"], Body=plan["thumbnail_payload"])
+                    for item in plan["variants"]:
+                        s3.put_object(Bucket=S3_BUCKET, Key=item["s3_key"], Body=item["payload"])
+                        variants_map[item["rendition"]] = item["s3_key"]
 
-                with psycopg.connect(POSTGRES_DSN, autocommit=True) as conn:
-                    conn.execute(
-                        """
-                        UPDATE media_assets
-                        SET status = 'READY', variants_json = %s::jsonb
-                        WHERE media_id = %s;
-                        """,
-                        (json.dumps(variants_map), media_id),
+                    with psycopg.connect(POSTGRES_DSN, autocommit=True) as conn:
+                        conn.execute(
+                            """
+                            UPDATE media_assets
+                            SET status = 'READY', variants_json = %s::jsonb
+                            WHERE media_id = %s;
+                            """,
+                            (json.dumps(variants_map), media_id),
+                        )
+
+                    r.publish(
+                        f"media:events:{media_id}",
+                        json.dumps({"media_id": media_id, "status": "READY", "variants": list(variants_map.keys())}),
                     )
-
-                r.publish(
-                    f"media:events:{media_id}",
-                    json.dumps({"media_id": media_id, "status": "READY", "variants": list(variants_map.keys())}),
-                )
-                consumer.commit()
+                    EVENTS_PROCESSED.labels(service="transcode-worker", topic=UPLOAD_TOPIC, status="ok").inc()
+                    logger.info("Transcode finished", extra={"extra_fields": {"media_id": media_id}})
+                    consumer.commit()
         except Exception:
             time.sleep(0.5)
 

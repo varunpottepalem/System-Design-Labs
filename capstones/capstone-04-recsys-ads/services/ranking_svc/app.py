@@ -14,6 +14,7 @@ from services.ranking_svc.ml_core import (
     compute_mmoe_utility,
     compute_psi,
 )
+from shared.observability import instrument_fastapi
 
 REDIS_URL = os.environ["REDIS_URL"]
 r_client = redis.Redis.from_url(
@@ -24,6 +25,7 @@ r_client = redis.Redis.from_url(
 )
 
 app = FastAPI(title="RecSys Retrieval, MMoE & Ad Auction Service")
+instrument_fastapi(app, "ranking-svc")
 
 # Seed base Two-Tower FAISS item catalog (quality items + clickbait traps)
 rng = np.random.default_rng(42)

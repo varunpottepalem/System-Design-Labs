@@ -12,8 +12,10 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import redis
 from kafka import KafkaConsumer
+from opentelemetry.trace import SpanKind
 
 from services.analytics_worker.cms import CountMinSketch
+from shared.observability import EVENTS_PROCESSED, extract_trace_context, start_worker_observability
 
 REDIS_URL = os.environ["REDIS_URL"]
 KAFKA_BOOTSTRAP = os.getenv("KAFKA_BOOTSTRAP", "redpanda:9092")
@@ -23,6 +25,7 @@ PARQUET_DIR = Path(os.getenv("PARQUET_DIR", "/tmp/analytics_parquet"))
 
 def main() -> None:
     PARQUET_DIR.mkdir(parents=True, exist_ok=True)
+    tracer, logger = start_worker_observability("analytics-worker", metrics_port=9100)
     r = redis.Redis.from_url(REDIS_URL, decode_responses=True)
     cms = CountMinSketch(width=512, depth=4, seed=42)
 
@@ -49,23 +52,29 @@ def main() -> None:
         try:
             for msg in consumer:
                 ev = msg.value
-                code = ev["short_code"]
-                ip_hash = ev["ip_hash"]
-                country = ev.get("country", "XX")
+                parent_ctx = extract_trace_context(ev)
+                with tracer.start_as_current_span("consume_url_click", context=parent_ctx, kind=SpanKind.CONSUMER) as span:
+                    code = ev["short_code"]
+                    ip_hash = ev["ip_hash"]
+                    country = ev.get("country", "XX")
+                    span.set_attribute("short_code", code)
 
-                pipe = r.pipeline()
-                pipe.incr(f"cnt:clicks:{code}")
-                pipe.pfadd(f"hll:clicks:{code}", ip_hash)
-                pipe.hincrby(f"countries:{code}", country, 1)
-                cms.add(code)
-                pipe.set(f"cms:clicks:{code}", cms.estimate(code))
-                pipe.execute()
+                    pipe = r.pipeline()
+                    pipe.incr(f"cnt:clicks:{code}")
+                    pipe.pfadd(f"hll:clicks:{code}", ip_hash)
+                    pipe.hincrby(f"countries:{code}", country, 1)
+                    cms.add(code)
+                    pipe.set(f"cms:clicks:{code}", cms.estimate(code))
+                    pipe.execute()
 
-                batch_rows.append(ev)
-                if len(batch_rows) >= 25:
-                    _flush_parquet_duckdb(batch_rows, batch_idx)
-                    batch_rows.clear()
-                    batch_idx += 1
+                    EVENTS_PROCESSED.labels(service="analytics-worker", topic=CLICK_TOPIC, status="ok").inc()
+                    logger.info("Processed click", extra={"extra_fields": {"short_code": code, "country": country}})
+
+                    batch_rows.append({k: v for k, v in ev.items() if k != "_trace"})
+                    if len(batch_rows) >= 25:
+                        _flush_parquet_duckdb(batch_rows, batch_idx)
+                        batch_rows.clear()
+                        batch_idx += 1
 
             if batch_rows:
                 _flush_parquet_duckdb(batch_rows, batch_idx)

@@ -16,6 +16,7 @@ from fastapi.responses import RedirectResponse
 from kafka import KafkaProducer
 
 from services.redirect_svc.cache import SingleflightRedirectCache
+from shared.observability import inject_trace_carrier, instrument_fastapi
 
 POSTGRES_DSN = os.environ["POSTGRES_DSN"]
 REDIS_URL = os.environ["REDIS_URL"]
@@ -86,6 +87,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="URL Redirect Service", lifespan=lifespan)
+instrument_fastapi(app, "redirect-svc")
 
 
 async def _load_from_postgres(short_code: str) -> dict | None:
@@ -127,12 +129,14 @@ async def redirect_url(
     ip_hash = hashlib.sha256(x_forwarded_for.split(",")[0].strip().encode()).hexdigest()[:16]
     try:
         click_queue.put_nowait(
-            {
-                "short_code": short_code,
-                "ts": time.time(),
-                "ip_hash": ip_hash,
-                "country": x_country,
-            }
+            inject_trace_carrier(
+                {
+                    "short_code": short_code,
+                    "ts": time.time(),
+                    "ip_hash": ip_hash,
+                    "country": x_country,
+                }
+            )
         )
     except asyncio.QueueFull:
         pass

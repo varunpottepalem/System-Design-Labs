@@ -13,6 +13,7 @@ from kafka import KafkaProducer
 from pydantic import BaseModel
 
 from services.ranking_svc.ml_core import salt_partition_key
+from shared.observability import get_outgoing_headers, inject_trace_carrier, instrument_fastapi
 
 REDIS_URL = os.environ["REDIS_URL"]
 RANKING_URL = os.getenv("RANKING_URL", "http://ranking-svc:8002")
@@ -50,6 +51,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="RecSys Feed & Ad Auction Gateway", lifespan=lifespan)
+instrument_fastapi(app, "feed-api")
 
 
 class CreatorPostReq(BaseModel):
@@ -82,6 +84,7 @@ def post_creator_item(req: CreatorPostReq) -> dict:
     httpx.post(
         f"{RANKING_URL}/v1/rank/register",
         json={"item_id": req.item_id, "title": req.title, "is_clickbait": False},
+        headers=get_outgoing_headers(),
         timeout=5.0,
     ).raise_for_status()
 
@@ -110,6 +113,7 @@ def get_feed(user_id: str, following_celebs: str = "") -> dict:
     res = httpx.post(
         f"{RANKING_URL}/v1/rank",
         json={"user_id": user_id, "timeline_ids": timeline_ids, "celeb_ids": celeb_ids},
+        headers=get_outgoing_headers(),
         timeout=5.0,
     )
     res.raise_for_status()
@@ -122,10 +126,13 @@ def emit_engagement(req: EngagementReq) -> dict:
     event_seq += 1
     salted_key = salt_partition_key(req.creator_id, shard_idx=event_seq, num_shards=NUM_SALTS)
     p = _get_producer()
+    ev_payload = inject_trace_carrier(
+        {"creator_id": req.creator_id, "salted_key": salted_key, "item_id": req.item_id, "user_id": req.user_id}
+    )
     p.send(
         EVENT_TOPIC,
         key=salted_key,
-        value={"creator_id": req.creator_id, "salted_key": salted_key, "item_id": req.item_id, "user_id": req.user_id},
+        value=ev_payload,
     ).get(timeout=5.0)
     return {"accepted": True, "salted_key": salted_key}
 

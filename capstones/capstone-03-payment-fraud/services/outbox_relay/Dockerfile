@@ -10,6 +10,7 @@ COPY capstones/capstone-03-payment-fraud/services/outbox_relay/requirements.txt 
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install -r /app/requirements.txt
 
+COPY shared /app/shared
 COPY capstones/capstone-03-payment-fraud/services /app/services
 ENV PYTHONPATH=/app
 CMD ["python", "-u", "-m", "services.outbox_relay.relay"]

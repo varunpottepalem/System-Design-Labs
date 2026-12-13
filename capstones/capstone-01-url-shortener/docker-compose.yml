@@ -45,6 +45,21 @@ services:
       timeout: 5s
       retries: 20
 
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./infra/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - shortener-svc
+      - redirect-1
+      - redirect-2
+      - analytics-worker
+
   shortener-svc:
     build:
       context: ../..
@@ -53,11 +68,14 @@ services:
       POSTGRES_DSN: postgresql://sysdesign:sysdesign@postgres:5432/shortener_db
       REDIS_URL: redis://redis:6379/0
       WORKER_ID: "1"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+      jaeger:
+        condition: service_started
 
   redirect-1:
     build:
@@ -68,6 +86,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       KAFKA_BOOTSTRAP: redpanda:9092
       CLICK_TOPIC: url.clicks
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
     depends_on:
       postgres:
         condition: service_healthy
@@ -75,6 +94,8 @@ services:
         condition: service_healthy
       redpanda:
         condition: service_healthy
+      jaeger:
+        condition: service_started
 
   redirect-2:
     build:
@@ -85,6 +106,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       KAFKA_BOOTSTRAP: redpanda:9092
       CLICK_TOPIC: url.clicks
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
     depends_on:
       postgres:
         condition: service_healthy
@@ -92,6 +114,8 @@ services:
         condition: service_healthy
       redpanda:
         condition: service_healthy
+      jaeger:
+        condition: service_started
 
   analytics-worker:
     build:
@@ -101,11 +125,14 @@ services:
       REDIS_URL: redis://redis:6379/0
       KAFKA_BOOTSTRAP: redpanda:9092
       CLICK_TOPIC: url.clicks
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
     depends_on:
       redis:
         condition: service_healthy
       redpanda:
         condition: service_healthy
+      jaeger:
+        condition: service_started
 
   nginx:
     image: nginx:alpine
@@ -123,8 +150,12 @@ services:
     environment:
       EDGE_URL: http://nginx:8080
       REDIS_URL: redis://redis:6379/0
+      PROM_URL: http://prometheus:9090
+      JAEGER_URL: http://jaeger:16686
     depends_on:
       - nginx
       - analytics-worker
+      - prometheus
+      - jaeger
     profiles:
       - test

@@ -19,6 +19,8 @@ from fastapi.responses import StreamingResponse
 from kafka import KafkaProducer
 from pydantic import BaseModel, Field
 
+from shared.observability import inject_trace_carrier, instrument_fastapi
+
 POSTGRES_DSN = os.environ["POSTGRES_DSN"]
 REDIS_URL = os.environ["REDIS_URL"]
 KAFKA_BOOTSTRAP = os.getenv("KAFKA_BOOTSTRAP", "redpanda:9092")
@@ -77,6 +79,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="Media Platform Upload & Manifest API", lifespan=lifespan)
+instrument_fastapi(app, "upload-api")
 
 
 class UploadInitReq(BaseModel):
@@ -138,7 +141,8 @@ def complete_upload(media_id: str) -> dict:
         )
 
     p = _get_producer()
-    p.send(UPLOAD_TOPIC, value={"media_id": media_id, "raw_s3_key": raw_key}).get(timeout=5.0)
+    msg_val = inject_trace_carrier({"media_id": media_id, "raw_s3_key": raw_key})
+    p.send(UPLOAD_TOPIC, value=msg_val).get(timeout=5.0)
     r_sync.publish(f"media:events:{media_id}", json.dumps({"media_id": media_id, "status": "PROCESSING"}))
     return {"media_id": media_id, "status": "PROCESSING"}
 

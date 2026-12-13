@@ -15,12 +15,14 @@ from pydantic import BaseModel, Field
 
 from services.shortener_svc.ratelimit import TokenBucketLimiter
 from services.shortener_svc.snowflake import SnowflakeGenerator, encode_base62
+from shared.observability import instrument_fastapi
 
 POSTGRES_DSN = os.environ["POSTGRES_DSN"]
 REDIS_URL = os.environ["REDIS_URL"]
 WORKER_ID = int(os.getenv("WORKER_ID", "1"))
 
 app = FastAPI(title="URL Shortener Service")
+instrument_fastapi(app, "shortener-svc")
 r_client = redis.Redis.from_url(REDIS_URL, decode_responses=True)
 limiter = TokenBucketLimiter(r_client, capacity=12, refill_per_sec=2.0)
 snowflake = SnowflakeGenerator(worker_id=WORKER_ID)

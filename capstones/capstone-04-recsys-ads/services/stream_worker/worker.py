@@ -8,6 +8,9 @@ import time
 
 import redis
 from kafka import KafkaConsumer
+from opentelemetry.trace import SpanKind
+
+from shared.observability import EVENTS_PROCESSED, extract_trace_context, start_worker_observability
 
 REDIS_URL = os.environ["REDIS_URL"]
 KAFKA_BOOTSTRAP = os.getenv("KAFKA_BOOTSTRAP", "redpanda:9092")
@@ -15,6 +18,7 @@ EVENT_TOPIC = os.getenv("EVENT_TOPIC", "feed.events")
 
 
 def main() -> None:
+    tracer, logger = start_worker_observability("stream-worker", metrics_port=9100)
     r = redis.Redis.from_url(REDIS_URL, decode_responses=True)
     consumer: KafkaConsumer | None = None
     while consumer is None:
@@ -36,8 +40,13 @@ def main() -> None:
         try:
             for msg in consumer:
                 ev = msg.value
-                salted_key = ev["salted_key"]
-                r.incr(f"agg:views:{salted_key}")
+                parent_ctx = extract_trace_context(ev)
+                with tracer.start_as_current_span("consume_salted_engagement", context=parent_ctx, kind=SpanKind.CONSUMER) as span:
+                    salted_key = ev["salted_key"]
+                    span.set_attribute("salted_key", salted_key)
+                    r.incr(f"agg:views:{salted_key}")
+                    EVENTS_PROCESSED.labels(service="stream-worker", topic=EVENT_TOPIC, status="ok").inc()
+                    logger.info("Aggregated engagement", extra={"extra_fields": {"salted_key": salted_key}})
         except Exception:
             time.sleep(0.3)
 

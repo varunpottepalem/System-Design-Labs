@@ -91,3 +91,34 @@ def test_skew_salted_stream_and_psi_drift_monitor() -> None:
         drift = c.post("/v1/monitor/psi-check", json={"shift": 1.35}).json()
         assert drift["psi"] > 0.25
         assert drift["alert"] is True
+
+        # 3. Verify Prometheus RED metrics & Jaeger multi-service HTTP + Redpanda traces
+        prom_url = os.getenv("PROM_URL", "http://prometheus:9090")
+        jaeger_url = os.getenv("JAEGER_URL", "http://jaeger:16686")
+        deadline = time.time() + 15.0
+        prom_ok = False
+        http_trace = False
+        stream_trace = False
+        while time.time() < deadline:
+            pr = httpx.get(f"{prom_url}/api/v1/query", params={"query": "http_requests_total"}, timeout=3.0)
+            pe = httpx.get(f"{prom_url}/api/v1/query", params={"query": "async_events_processed_total"}, timeout=3.0)
+            if pr.status_code == 200 and pe.status_code == 200:
+                svcs = {x["metric"].get("service", "") for x in pr.json().get("data", {}).get("result", [])}
+                ev_res = pe.json().get("data", {}).get("result", [])
+                if {"feed-api", "ranking-svc"}.issubset(svcs) and ev_res and float(ev_res[0]["value"][1]) > 0:
+                    prom_ok = True
+            jr = httpx.get(f"{jaeger_url}/api/traces", params={"service": "feed-api", "limit": 30}, timeout=3.0)
+            if jr.status_code == 200:
+                for tr in jr.json().get("data", []):
+                    tr_svcs = {p["serviceName"] for p in tr.get("processes", {}).values()}
+                    if {"feed-api", "ranking-svc"}.issubset(tr_svcs):
+                        http_trace = True
+                    if {"feed-api", "stream-worker"}.issubset(tr_svcs):
+                        stream_trace = True
+            if prom_ok and http_trace and stream_trace:
+                break
+            time.sleep(0.5)
+
+        assert prom_ok is True
+        assert http_trace is True
+        assert stream_trace is True

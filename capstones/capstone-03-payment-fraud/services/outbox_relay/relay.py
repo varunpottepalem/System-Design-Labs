@@ -8,12 +8,16 @@ import time
 
 import psycopg
 from kafka import KafkaProducer
+from opentelemetry.trace import SpanKind
+
+from shared.observability import EVENTS_PROCESSED, extract_trace_context, inject_trace_carrier, start_worker_observability
 
 POSTGRES_DSN = os.environ["POSTGRES_DSN"]
 KAFKA_BOOTSTRAP = os.getenv("KAFKA_BOOTSTRAP", "redpanda:9092")
 
 
 def main() -> None:
+    tracer, logger = start_worker_observability("outbox-relay", metrics_port=9100)
     producer: KafkaProducer | None = None
     while producer is None:
         try:
@@ -46,8 +50,15 @@ def main() -> None:
                     continue
 
                 for event_id, topic, payload in rows:
-                    producer.send(topic, value=dict(payload)).get(timeout=5.0)
-                    conn.execute("UPDATE outbox_events SET published = TRUE WHERE event_id = %s;", (event_id,))
+                    ev_dict = dict(payload)
+                    parent_ctx = extract_trace_context(ev_dict)
+                    with tracer.start_as_current_span("relay_outbox_event", context=parent_ctx, kind=SpanKind.PRODUCER) as span:
+                        span.set_attribute("event_id", event_id)
+                        forwarded = inject_trace_carrier(ev_dict)
+                        producer.send(topic, value=forwarded).get(timeout=5.0)
+                        conn.execute("UPDATE outbox_events SET published = TRUE WHERE event_id = %s;", (event_id,))
+                        EVENTS_PROCESSED.labels(service="outbox-relay", topic=topic, status="published").inc()
+                        logger.info("Relayed outbox event", extra={"extra_fields": {"event_id": event_id}})
                 conn.commit()
         except Exception:
             time.sleep(0.3)

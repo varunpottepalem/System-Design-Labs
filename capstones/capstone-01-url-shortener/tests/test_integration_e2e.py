@@ -187,3 +187,60 @@ def test_async_redpanda_hll_cms_and_duckdb_analytics() -> None:
         assert 3 <= stats.get("unique_visitors_hll", 0) <= 5
         assert stats.get("cms_estimate", 0) >= 12
         assert stats.get("top_countries", {}).get("US", 0) >= 6
+
+
+def test_observability_prometheus_jaeger_and_async_redpanda_traces() -> None:
+    prom_url = os.getenv("PROM_URL", "http://prometheus:9090")
+    jaeger_url = os.getenv("JAEGER_URL", "http://jaeger:16686")
+
+    with httpx.Client(base_url=EDGE_URL, follow_redirects=False, timeout=5.0) as c:
+        res = c.post(
+            "/v1/shorten",
+            json={"long_url": "https://example.com/obs-trace-target"},
+            headers={"X-Tenant-Id": "t-obs"},
+        )
+        assert res.status_code == 201
+        assert len(res.headers.get("X-Trace-Id", "")) == 32
+        code = res.json()["short_code"]
+
+        redir = c.get(f"/{code}", headers={"X-Forwarded-For": "10.9.9.9", "X-Country": "US"})
+        assert redir.status_code == 302
+        assert len(redir.headers.get("X-Trace-Id", "")) == 32
+
+    # 1. Verify Prometheus scraped HTTP RED metrics + analytics-worker async event counters
+    deadline = time.time() + 15.0
+    prom_services: set[str] = set()
+    worker_events = 0.0
+    while time.time() < deadline:
+        r_http = httpx.get(f"{prom_url}/api/v1/query", params={"query": "http_requests_total"}, timeout=3.0)
+        if r_http.status_code == 200:
+            results = r_http.json().get("data", {}).get("result", [])
+            prom_services = {item["metric"].get("service", "") for item in results}
+        r_ev = httpx.get(f"{prom_url}/api/v1/query", params={"query": "async_events_processed_total"}, timeout=3.0)
+        if r_ev.status_code == 200:
+            ev_res = r_ev.json().get("data", {}).get("result", [])
+            if ev_res:
+                worker_events = float(ev_res[0]["value"][1])
+        if {"shortener-svc", "redirect-svc"}.issubset(prom_services) and worker_events > 0:
+            break
+        time.sleep(0.5)
+
+    assert {"shortener-svc", "redirect-svc"}.issubset(prom_services)
+    assert worker_events > 0
+
+    # 2. Verify Jaeger received multi-hop trace spanning redirect-svc -> Redpanda -> analytics-worker
+    deadline = time.time() + 15.0
+    linked_trace_found = False
+    while time.time() < deadline:
+        jr = httpx.get(f"{jaeger_url}/api/traces", params={"service": "redirect-svc", "limit": 20}, timeout=3.0)
+        if jr.status_code == 200:
+            for tr in jr.json().get("data", []):
+                svcs = {p["serviceName"] for p in tr.get("processes", {}).values()}
+                if {"redirect-svc", "analytics-worker"}.issubset(svcs):
+                    linked_trace_found = True
+                    break
+        if linked_trace_found:
+            break
+        time.sleep(0.5)
+
+    assert linked_trace_found is True, "Expected linked distributed trace from redirect-svc to analytics-worker in Jaeger"

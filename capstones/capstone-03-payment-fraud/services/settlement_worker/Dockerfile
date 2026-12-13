@@ -10,6 +10,7 @@ COPY capstones/capstone-03-payment-fraud/services/settlement_worker/requirements
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install -r /app/requirements.txt
 
+COPY shared /app/shared
 COPY capstones/capstone-03-payment-fraud/services /app/services
 ENV PYTHONPATH=/app
 CMD ["python", "-u", "-m", "services.settlement_worker.worker"]

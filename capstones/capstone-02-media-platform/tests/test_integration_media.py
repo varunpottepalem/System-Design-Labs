@@ -92,3 +92,32 @@ def test_presigned_upload_transcode_sse_search_and_manifest_cache() -> None:
         chunk_dl = httpx.get(variants["720p"], timeout=5.0)
         assert chunk_dl.status_code == 200
         assert len(chunk_dl.content) > 0
+        assert len(m1.headers.get("X-Trace-Id", "")) == 32
+
+    # 7. Verify Prometheus RED metrics & Jaeger distributed trace upload-api -> Redpanda -> transcode-worker
+    prom_url = os.getenv("PROM_URL", "http://prometheus:9090")
+    jaeger_url = os.getenv("JAEGER_URL", "http://jaeger:16686")
+    deadline = time.time() + 15.0
+    linked = False
+    prom_ok = False
+    while time.time() < deadline:
+        pr = httpx.get(f"{prom_url}/api/v1/query", params={"query": "http_requests_total"}, timeout=3.0)
+        pe = httpx.get(f"{prom_url}/api/v1/query", params={"query": "async_events_processed_total"}, timeout=3.0)
+        if pr.status_code == 200 and pe.status_code == 200:
+            svcs = {x["metric"].get("service", "") for x in pr.json().get("data", {}).get("result", [])}
+            ev_res = pe.json().get("data", {}).get("result", [])
+            if "upload-api" in svcs and ev_res and float(ev_res[0]["value"][1]) > 0:
+                prom_ok = True
+        jr = httpx.get(f"{jaeger_url}/api/traces", params={"service": "upload-api", "limit": 20}, timeout=3.0)
+        if jr.status_code == 200:
+            for tr in jr.json().get("data", []):
+                tr_svcs = {p["serviceName"] for p in tr.get("processes", {}).values()}
+                if {"upload-api", "transcode-worker"}.issubset(tr_svcs):
+                    linked = True
+                    break
+        if prom_ok and linked:
+            break
+        time.sleep(0.5)
+
+    assert prom_ok is True
+    assert linked is True

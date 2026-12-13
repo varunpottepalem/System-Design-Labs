@@ -144,7 +144,32 @@ def test_checkpointed_agent_prometheus_pd_eval_flywheel() -> None:
         assert ev.json()["pass_rate_pct"] == 100.0
         assert ev.json()["dpo_pairs_logged"] >= 2
 
-        # 4. Prometheus metrics endpoint exposed
+        # 4. Verify Prometheus RED + c5_* metrics & Jaeger 2-hop trace (ai-gateway -> rag-agent-svc)
         m = c.get("/metrics")
         assert m.status_code == 200
         assert "c5_gateway_requests_total" in m.text
+        assert "http_requests_total" in m.text
+
+        jaeger_url = os.getenv("JAEGER_URL", "http://jaeger:16686")
+        deadline = time.time() + 15.0
+        prom_ok = False
+        linked = False
+        while time.time() < deadline:
+            pr = httpx.get(f"{PROM_URL}/api/v1/query", params={"query": "http_requests_total"}, timeout=3.0)
+            if pr.status_code == 200:
+                svcs = {x["metric"].get("service", "") for x in pr.json().get("data", {}).get("result", [])}
+                if {"ai-gateway", "rag-agent-svc"}.issubset(svcs):
+                    prom_ok = True
+            jr = httpx.get(f"{jaeger_url}/api/traces", params={"service": "ai-gateway", "limit": 20}, timeout=3.0)
+            if jr.status_code == 200:
+                for tr in jr.json().get("data", []):
+                    tr_svcs = {p["serviceName"] for p in tr.get("processes", {}).values()}
+                    if {"ai-gateway", "rag-agent-svc"}.issubset(tr_svcs):
+                        linked = True
+                        break
+            if prom_ok and linked:
+                break
+            time.sleep(0.5)
+
+        assert prom_ok is True
+        assert linked is True

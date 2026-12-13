@@ -10,6 +10,7 @@ COPY capstones/capstone-03-payment-fraud/services/payment_gateway/requirements.t
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install -r /app/requirements.txt
 
+COPY shared /app/shared
 COPY capstones/capstone-03-payment-fraud/services /app/services
 ENV PYTHONPATH=/app
 CMD ["uvicorn", "services.payment_gateway.app:app", "--host", "0.0.0.0", "--port", "8001"]

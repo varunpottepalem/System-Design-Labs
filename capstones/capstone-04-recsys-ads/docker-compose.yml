@@ -31,15 +31,32 @@ services:
       timeout: 5s
       retries: 20
 
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./infra/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - feed-api
+      - ranking-svc
+      - stream-worker
+
   ranking-svc:
     build:
       context: ../..
       dockerfile: capstones/capstone-04-recsys-ads/services/ranking_svc/Dockerfile
     environment:
       REDIS_URL: redis://redis:6379/0
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
     depends_on:
       redis:
         condition: service_healthy
+      jaeger:
+        condition: service_started
 
   feed-api:
     build:
@@ -50,12 +67,15 @@ services:
       RANKING_URL: http://ranking-svc:8002
       KAFKA_BOOTSTRAP: redpanda:9092
       EVENT_TOPIC: feed.events
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
     depends_on:
       redis:
         condition: service_healthy
       redpanda:
         condition: service_healthy
       ranking-svc:
+        condition: service_started
+      jaeger:
         condition: service_started
 
   stream-worker:
@@ -66,11 +86,14 @@ services:
       REDIS_URL: redis://redis:6379/0
       KAFKA_BOOTSTRAP: redpanda:9092
       EVENT_TOPIC: feed.events
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
     depends_on:
       redis:
         condition: service_healthy
       redpanda:
         condition: service_healthy
+      jaeger:
+        condition: service_started
 
   nginx:
     image: nginx:alpine
@@ -85,8 +108,12 @@ services:
       dockerfile: capstones/capstone-04-recsys-ads/tests/Dockerfile
     environment:
       EDGE_URL: http://nginx:8080
+      PROM_URL: http://prometheus:9090
+      JAEGER_URL: http://jaeger:16686
     depends_on:
       - nginx
       - stream-worker
+      - prometheus
+      - jaeger
     profiles:
       - test

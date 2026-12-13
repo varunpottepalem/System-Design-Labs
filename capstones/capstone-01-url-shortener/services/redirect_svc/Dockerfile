@@ -10,6 +10,7 @@ COPY capstones/capstone-01-url-shortener/services/redirect_svc/requirements.txt 
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install -r /app/requirements.txt
 
+COPY shared /app/shared
 COPY capstones/capstone-01-url-shortener/services /app/services
 ENV PYTHONPATH=/app
 CMD ["uvicorn", "services.redirect_svc.app:app", "--host", "0.0.0.0", "--port", "8002"]

@@ -10,6 +10,7 @@ COPY capstones/capstone-04-recsys-ads/services/ranking_svc/requirements.txt /app
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install -r /app/requirements.txt
 
+COPY shared /app/shared
 COPY capstones/capstone-04-recsys-ads/services /app/services
 ENV PYTHONPATH=/app
 CMD ["uvicorn", "services.ranking_svc.app:app", "--host", "0.0.0.0", "--port", "8002"]

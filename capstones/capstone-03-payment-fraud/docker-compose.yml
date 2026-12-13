@@ -45,6 +45,20 @@ services:
       timeout: 5s
       retries: 20
 
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./infra/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - payment-gateway
+      - outbox-relay
+      - settlement-worker
+
   payment-gateway:
     build:
       context: ../..
@@ -53,6 +67,7 @@ services:
       POSTGRES_DSN: postgresql://sysdesign:sysdesign@postgres:5432/ledger_db
       REDIS_URL: redis://redis:6379/0
       KAFKA_BOOTSTRAP: redpanda:9092
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
     depends_on:
       postgres:
         condition: service_healthy
@@ -60,6 +75,8 @@ services:
         condition: service_healthy
       redpanda:
         condition: service_healthy
+      jaeger:
+        condition: service_started
 
   outbox-relay:
     build:
@@ -68,11 +85,14 @@ services:
     environment:
       POSTGRES_DSN: postgresql://sysdesign:sysdesign@postgres:5432/ledger_db
       KAFKA_BOOTSTRAP: redpanda:9092
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
     depends_on:
       postgres:
         condition: service_healthy
       redpanda:
         condition: service_healthy
+      jaeger:
+        condition: service_started
 
   settlement-worker:
     build:
@@ -82,6 +102,7 @@ services:
       POSTGRES_DSN: postgresql://sysdesign:sysdesign@postgres:5432/ledger_db
       REDIS_URL: redis://redis:6379/0
       KAFKA_BOOTSTRAP: redpanda:9092
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
     depends_on:
       postgres:
         condition: service_healthy
@@ -89,6 +110,8 @@ services:
         condition: service_healthy
       redpanda:
         condition: service_healthy
+      jaeger:
+        condition: service_started
 
   nginx:
     image: nginx:alpine
@@ -103,9 +126,13 @@ services:
       dockerfile: capstones/capstone-03-payment-fraud/tests/Dockerfile
     environment:
       EDGE_URL: http://nginx:8080
+      PROM_URL: http://prometheus:9090
+      JAEGER_URL: http://jaeger:16686
     depends_on:
       - nginx
       - outbox-relay
       - settlement-worker
+      - prometheus
+      - jaeger
     profiles:
       - test

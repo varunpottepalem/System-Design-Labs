@@ -10,8 +10,10 @@ import time
 import psycopg
 import redis
 from kafka import KafkaConsumer
+from opentelemetry.trace import SpanKind
 
 from services.payment_gateway.fraud_ml import FraudScorer
+from shared.observability import EVENTS_PROCESSED, extract_trace_context, start_worker_observability
 
 POSTGRES_DSN = os.environ["POSTGRES_DSN"]
 REDIS_URL = os.environ["REDIS_URL"]
@@ -73,6 +75,7 @@ def _run_chargeback_trainer() -> None:
 
 
 def main() -> None:
+    tracer, logger = start_worker_observability("settlement-worker", metrics_port=9100)
     threading.Thread(target=_run_chargeback_trainer, daemon=True).start()
 
     consumer: KafkaConsumer | None = None
@@ -95,28 +98,34 @@ def main() -> None:
         try:
             for msg in consumer:
                 ev = msg.value
-                tx_id = ev["tx_id"]
-                with psycopg.connect(POSTGRES_DSN, autocommit=False) as conn:
-                    row = conn.execute(
-                        "SELECT status, from_account, to_account, amount_cents, clearing_mode FROM transfers WHERE tx_id = %s FOR UPDATE;",
-                        (tx_id,),
-                    ).fetchone()
-                    if not row:
-                        conn.rollback()
-                        consumer.commit()
-                        continue
-                    cur_status, src, dst, amt, mode = row
-                    if cur_status != "AUTHORIZED":
-                        conn.rollback()
-                        consumer.commit()
-                        continue
+                parent_ctx = extract_trace_context(ev)
+                with tracer.start_as_current_span("settle_or_compensate", context=parent_ctx, kind=SpanKind.CONSUMER) as span:
+                    tx_id = ev["tx_id"]
+                    span.set_attribute("tx_id", tx_id)
+                    with psycopg.connect(POSTGRES_DSN, autocommit=False) as conn:
+                        row = conn.execute(
+                            "SELECT status, from_account, to_account, amount_cents, clearing_mode FROM transfers WHERE tx_id = %s FOR UPDATE;",
+                            (tx_id,),
+                        ).fetchone()
+                        if not row:
+                            conn.rollback()
+                            consumer.commit()
+                            continue
+                        cur_status, src, dst, amt, mode = row
+                        if cur_status != "AUTHORIZED":
+                            conn.rollback()
+                            consumer.commit()
+                            continue
 
-                    if mode == "FAIL_CLEAR":
-                        _compensate_transfer(conn, tx_id, src, dst, int(amt))
-                    else:
-                        conn.execute("UPDATE transfers SET status = 'SETTLED' WHERE tx_id = %s;", (tx_id,))
-                    conn.commit()
-                consumer.commit()
+                        if mode == "FAIL_CLEAR":
+                            _compensate_transfer(conn, tx_id, src, dst, int(amt))
+                            EVENTS_PROCESSED.labels(service="settlement-worker", topic="payment.authorized", status="compensated").inc()
+                        else:
+                            conn.execute("UPDATE transfers SET status = 'SETTLED' WHERE tx_id = %s;", (tx_id,))
+                            EVENTS_PROCESSED.labels(service="settlement-worker", topic="payment.authorized", status="settled").inc()
+                        conn.commit()
+                    logger.info("Settlement processed", extra={"extra_fields": {"tx_id": tx_id, "mode": mode}})
+                    consumer.commit()
         except Exception:
             time.sleep(0.3)
 

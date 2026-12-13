@@ -16,6 +16,7 @@ from kafka import KafkaProducer
 from pydantic import BaseModel, Field
 
 from services.payment_gateway.fraud_ml import FraudScorer
+from shared.observability import inject_trace_carrier, instrument_fastapi
 
 POSTGRES_DSN = os.environ["POSTGRES_DSN"]
 REDIS_URL = os.environ["REDIS_URL"]
@@ -46,6 +47,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="Payment Ledger & Fraud Gateway", lifespan=lifespan)
+instrument_fastapi(app, "payment-gateway")
 
 
 class AccountReq(BaseModel):
@@ -186,13 +188,15 @@ def _execute_cas_transfer(
                 "INSERT INTO ledger_entries (tx_id, account_id, delta_cents, kind) VALUES (%s, %s, %s, 'TRANSFER');",
                 (tx_id, to_acc, amount),
             )
-            outbox_payload = {
-                "tx_id": tx_id,
-                "from_account": from_acc,
-                "to_account": to_acc,
-                "amount_cents": amount,
-                "clearing_mode": clearing_mode,
-            }
+            outbox_payload = inject_trace_carrier(
+                {
+                    "tx_id": tx_id,
+                    "from_account": from_acc,
+                    "to_account": to_acc,
+                    "amount_cents": amount,
+                    "clearing_mode": clearing_mode,
+                }
+            )
             conn.execute(
                 """
                 INSERT INTO outbox_events (event_id, topic, payload, published)

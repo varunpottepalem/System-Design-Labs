@@ -1,0 +1,13 @@
+global:
+  scrape_interval: 2s
+
+scrape_configs:
+  - job_name: 'feed-api'
+    static_configs:
+      - targets: ['feed-api:8001']
+  - job_name: 'ranking-svc'
+    static_configs:
+      - targets: ['ranking-svc:8002']
+  - job_name: 'stream-worker'
+    static_configs:
+      - targets: ['stream-worker:9100']

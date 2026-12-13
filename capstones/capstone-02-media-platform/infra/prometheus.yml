@@ -1,0 +1,10 @@
+global:
+  scrape_interval: 2s
+
+scrape_configs:
+  - job_name: 'upload-api'
+    static_configs:
+      - targets: ['upload-api:8001']
+  - job_name: 'transcode-worker'
+    static_configs:
+      - targets: ['transcode-worker:9100']

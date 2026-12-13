@@ -14,6 +14,7 @@ from prometheus_client import Counter, generate_latest, CONTENT_TYPE_LATEST
 from pydantic import BaseModel
 
 from shared.llm_client import LLMClient
+from shared.observability import get_outgoing_headers, instrument_fastapi
 from services.ai_gateway.embedder import embed_text
 from services.ai_gateway.safety import SafetyCascade
 from services.inference_sim.scheduler import compare_colocated_vs_disaggregated
@@ -61,6 +62,7 @@ r_client = redis.Redis.from_url(
 )
 safety = SafetyCascade(LLMClient())
 app = FastAPI(title="Enterprise AI Gateway")
+instrument_fastapi(app, "ai-gateway")
 
 
 class QueryReq(BaseModel):
@@ -126,6 +128,7 @@ def query_assistant(req: QueryReq) -> dict:
     rag_res = httpx.post(
         f"{RAG_AGENT_URL}/v1/rag/answer",
         json={"user_groups": req.user_groups, "prompt": req.prompt},
+        headers=get_outgoing_headers(),
         timeout=10.0,
     )
     rag_res.raise_for_status()
@@ -149,7 +152,7 @@ def run_evals() -> dict:
     coloc, disagg = compare_colocated_vs_disaggregated(seed=42)
     pd_ok = (disagg["tpot_p95_ms"] <= 35.0) and (disagg["slo_violation_pct"] == 0.0) and (coloc["tpot_p99_ms"] > 120.0)
 
-    dpo_res = httpx.post(f"{RAG_AGENT_URL}/v1/evals/seed_dpo", timeout=5.0)
+    dpo_res = httpx.post(f"{RAG_AGENT_URL}/v1/evals/seed_dpo", headers=get_outgoing_headers(), timeout=5.0)
     dpo_res.raise_for_status()
     dpo_count = dpo_res.json()["dpo_pairs_logged"]
 

@@ -1,0 +1,13 @@
+global:
+  scrape_interval: 2s
+
+scrape_configs:
+  - job_name: 'payment-gateway'
+    static_configs:
+      - targets: ['payment-gateway:8001']
+  - job_name: 'outbox-relay'
+    static_configs:
+      - targets: ['outbox-relay:9100']
+  - job_name: 'settlement-worker'
+    static_configs:
+      - targets: ['settlement-worker:9100']

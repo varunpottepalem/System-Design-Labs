@@ -10,6 +10,7 @@ COPY capstones/capstone-04-recsys-ads/services/stream_worker/requirements.txt /a
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install -r /app/requirements.txt
 
+COPY shared /app/shared
 COPY capstones/capstone-04-recsys-ads/services /app/services
 ENV PYTHONPATH=/app
 CMD ["python", "-u", "-m", "services.stream_worker.worker"]

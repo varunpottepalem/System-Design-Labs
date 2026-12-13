@@ -157,3 +157,31 @@ def test_idempotency_fraud_block_and_saga_compensation() -> None:
                 break
             time.sleep(0.3)
         assert after_stats > before_stats
+
+        # 5. Verify Prometheus RED metrics & 3-hop Jaeger trace (payment-gateway -> outbox-relay -> settlement-worker)
+        prom_url = os.getenv("PROM_URL", "http://prometheus:9090")
+        jaeger_url = os.getenv("JAEGER_URL", "http://jaeger:16686")
+        deadline = time.time() + 15.0
+        prom_ok = False
+        linked_3hop = False
+        while time.time() < deadline:
+            pr = httpx.get(f"{prom_url}/api/v1/query", params={"query": "http_requests_total"}, timeout=3.0)
+            pe = httpx.get(f"{prom_url}/api/v1/query", params={"query": "async_events_processed_total"}, timeout=3.0)
+            if pr.status_code == 200 and pe.status_code == 200:
+                svcs = {x["metric"].get("service", "") for x in pr.json().get("data", {}).get("result", [])}
+                ev_svcs = {x["metric"].get("service", "") for x in pe.json().get("data", {}).get("result", [])}
+                if "payment-gateway" in svcs and {"outbox-relay", "settlement-worker"}.issubset(ev_svcs):
+                    prom_ok = True
+            jr = httpx.get(f"{jaeger_url}/api/traces", params={"service": "payment-gateway", "limit": 20}, timeout=3.0)
+            if jr.status_code == 200:
+                for tr in jr.json().get("data", []):
+                    tr_svcs = {p["serviceName"] for p in tr.get("processes", {}).values()}
+                    if {"payment-gateway", "outbox-relay", "settlement-worker"}.issubset(tr_svcs):
+                        linked_3hop = True
+                        break
+            if prom_ok and linked_3hop:
+                break
+            time.sleep(0.5)
+
+        assert prom_ok is True
+        assert linked_3hop is True

@@ -10,6 +10,7 @@ COPY capstones/capstone-02-media-platform/services/upload_api/requirements.txt /
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install -r /app/requirements.txt
 
+COPY shared /app/shared
 COPY capstones/capstone-02-media-platform/services /app/services
 ENV PYTHONPATH=/app
 CMD ["uvicorn", "services.upload_api.app:app", "--host", "0.0.0.0", "--port", "8001"]

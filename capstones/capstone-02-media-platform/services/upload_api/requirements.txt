@@ -5,3 +5,7 @@ redis==5.2.0
 kafka-python-ng==2.2.3
 boto3==1.35.90
 pydantic==2.10.4
+prometheus-client==0.21.1
+opentelemetry-api==1.29.0
+opentelemetry-sdk==1.29.0
+opentelemetry-exporter-otlp-proto-http==1.29.0
