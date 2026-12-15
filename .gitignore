@@ -5,6 +5,7 @@ __pycache__/
 *$py.class
 .pytest_cache/
 .ruff_cache/
+*.egg-info/
 
 # Environment & Secrets
 .env
